@@ -123,3 +123,55 @@ WHILE @count < 1000
   END
 
   SELECT * FROM Orders
+
+  SELECT ProductName, CategoryID FROM Products
+  ORDER BY CategoryID
+
+
+  --Yýl bazlý satýþ toplamý:
+  SET STATISTICS TIME ON;
+  SET STATISTICS IO ON;
+
+  -- Yil      Ciro
+  -- 1997     250000
+  -- 1998     375000
+  
+  SELECT
+    YEAR(o.OrderDate) as Yil , SUM(od.UnitPrice * od.Quantity) as Ciro
+  FROM [Orders] o JOIN [Order Details] od
+  ON o.OrderID = od.OrderID
+  GROUP BY  YEAR(o.OrderDate)
+  ORDER BY Yil
+
+  CREATE NONCLUSTERED COLUMNSTORE INDEX CCI_OrderDetails
+  ON [Order Details](OrderId, ProductID, UnitPrice, Quantity) 
+
+  -- Kullanýlmayan Index'leri nasýl bulurum?
+
+  CREATE VIEW IX_Usage_Report
+  AS
+  SELECT
+    OBJECT_NAME(i.object_id) as tabloAdi,
+	i.name as IndexAdi,
+	i.type_desc as TipAciklamasi,
+	ISNULL(us.user_seeks,0) as seekSayisi,
+	ISNULL(us.user_scans,0) as scanSayisi,
+	ISNULL(us.user_lookups,0) as lookupSayisi,
+	ISNULL(us.user_updates,0) as guncelleme_maaliyeti,
+	us.last_user_seek,
+	us.last_user_scan
+
+  FROM sys.indexes i LEFT JOIN sys.dm_db_index_usage_stats us
+  ON i.object_id = us.object_id 
+     AND i.index_id = us.index_id
+	 AND us.database_id = DB_ID()
+  JOIN sys.objects o
+  ON i.object_id = o.object_id
+  WHERE i.is_primary_key = 0 
+       AND i.type >0 
+	   AND i.auto_created = 0
+	   AND OBJECTPROPERTY(i.object_id, 'IsUserTable') = 1
+
+
+SELECT * FROM IX_Usage_Report ORDER BY guncelleme_maaliyeti DESC
+
