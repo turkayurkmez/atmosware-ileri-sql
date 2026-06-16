@@ -143,3 +143,67 @@ FROM RankedProducts WHERE rn <=3
 ORDER BY CategoryName, TotalSales DESC
 
 -- Müþterileri sipariþ toplamýna göre 'YÜKSEK','ORTA','DÜÞÜK' gibi segmentlere ayýrmak istiyoruz.
+
+--1. Kaynak: Her müþterinin, ne kadar tutarýnda toplam alýþ yaptýðýný bul:
+WITH CustomerTotals 
+as
+(
+  SELECT
+  o.CustomerID,
+  SUM(od.Quantity * od.UnitPrice) as TotalRevenue
+FROM Orders o JOIN [Order Details] od
+ON o.OrderID = od.OrderID
+GROUP BY o.CustomerID
+),
+
+CustomersSegments as
+(
+  SELECT
+    CustomerID, TotalRevenue,
+	CASE 
+	   WHEN TotalRevenue >= 10000 THEN 'Yüksek'
+	   WHEN TotalRevenue >= 5000 THEN 'orta'
+	   ELSE 'Düþük'
+	END as Segment
+  FROM CustomerTotals
+)
+
+SELECT
+ Segment,
+ COUNT(*) as CustomersCount,
+ SUM(TotalRevenue) as SegmentTotal,
+ AVG(TotalRevenue) as SegmentAvg
+FROM CustomersSegments
+GROUP BY Segment
+ORDER BY SegmentTotal DESC
+
+-- Para bazýnda en çok kazandýran Satýþ danýþmanlarým kimler ve en çok hangi müþterilere satýþ yapmýþlar?
+
+
+
+SELECT FirstName, EmployeeID, ReportsTo FROM Employees
+--RECURSIVE CTE
+
+WITH EmployeeHierarchy as 
+(
+  --1. Anchor 
+  SELECT EmployeeID, FirstName, LastName, ReportsTo,0 AS 'LEVEL'
+  FROM Employees WHERE EmployeeID = 2
+
+  UNION ALL
+  --2. Recursive
+  SELECT e.EmployeeID, e.FirstName, e.LastName, e.ReportsTo, eh.LEVEL + 1
+  FROM Employees e JOIN EmployeeHierarchy eh
+  ON e.ReportsTo = eh.EmployeeID
+)
+
+SELECT FirstName, LastName, REPLICATE('-----',LEVEL) + FirstName AS 'Girintili Ýsim' FROM EmployeeHierarchy
+ORDER BY LEVEL 
+OPTION (MAXRECURSION 2) --En fazla 2 kez dönebilirsin!
+
+
+-- CTE OLMADAN:
+SELECT
+   Calisan.FirstName, Calisan.LastName, Müdür.FirstName + ' ' + Müdür.LastName as 'Md'
+FROM Employees as Calisan LEFT JOIN Employees as Müdür
+ON Calisan.ReportsTo = Müdür.EmployeeId
